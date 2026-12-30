@@ -1,0 +1,38 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proteger página</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:420px;margin:40px auto;padding:0 16px}input,button{font:inherit;width:100%;box-sizing:border-box;margin:4px 0 12px;padding:8px}</style></head><body>
+<h1>Proteger página com código</h1>
+<label>1. Arquivo do site (.html)<input type="file" id="arq" accept=".html"></label>
+<label>2. Código de acesso (mínimo 12 caracteres)<input type="password" id="c1"></label>
+<label>Repita o código<input type="password" id="c2"></label>
+<label><input type="checkbox" style="width:auto" onchange="c1.type=c2.type=this.checked?'text':'password'"> Mostrar código</label><button id="go">Gerar index.html protegido</button><p id="msg"></p>
+<script id="modelo" type="text/plain"><!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acesso restrito</title>
+<style>html,body{margin:0;height:100%;background:#1d2320;color:#e8ece6;font:16px system-ui,sans-serif}form{max-width:280px;margin:auto;padding-top:25vh;text-align:center}input,button{font:inherit;width:100%;box-sizing:border-box;margin-top:12px;padding:10px}iframe{border:0;width:100%;height:100%;display:block}</style></head><body>
+<form id="f"><h1>Acesso restrito</h1><input type="password" id="c" placeholder="Código de acesso" autofocus autocapitalize="off" autocomplete="off" spellcheck="false"><label><input type="checkbox" style="width:auto" onchange="c.type=this.checked?'text':'password'"> Mostrar código</label><button>Entrar</button><p id="m"></p></form>
+<script>
+const D = __DADOS__;
+const b = s => Uint8Array.from(atob(s), x => x.charCodeAt(0));
+f.onsubmit = async e => {
+  e.preventDefault(); m.textContent = 'Verificando...';
+  if(!window.crypto?.subtle){ m.textContent = 'Abra o endereço com https://'; return; }
+  try{
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(c.value.trim()), 'PBKDF2', false, ['deriveKey']);
+    const chave = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b(D.s), iterations:600000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+    const claro = await crypto.subtle.decrypt({name:'AES-GCM', iv:b(D.i)}, chave, b(D.d));
+    const q = document.createElement('iframe'); q.srcdoc = new TextDecoder().decode(claro); document.body.replaceChildren(q);
+  }catch{ m.textContent = 'Código incorreto.'; }
+};
+</scr__ipt></body></html></script>
+<script>
+const b64 = u => { let s=''; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode(...u.subarray(i,i+32768)); return btoa(s); };
+go.onclick = async () => {
+  const f = arq.files[0];
+  if(!f || c1.value.trim().length < 12 || c1.value.trim() !== c2.value.trim()){ msg.textContent = 'Escolha o arquivo e digite o mesmo código (12+ caracteres) nos dois campos.'; return; }
+  const s = crypto.getRandomValues(new Uint8Array(16)), i = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(c1.value.trim()), 'PBKDF2', false, ['deriveKey']);
+  const chave = await crypto.subtle.deriveKey({name:'PBKDF2', salt:s, iterations:600000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt']);
+  const d = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv:i}, chave, await f.arrayBuffer()));
+  const saida = modelo.textContent.replace('__DADOS__', JSON.stringify({s:b64(s),i:b64(i),d:b64(d)})).replace('scr__ipt','script');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([saida],{type:'text/html'})); a.download = 'index.html'; a.click();
+  msg.textContent = 'Pronto: envie o index.html baixado para o GitHub.';
+};
+</script></body></html>
